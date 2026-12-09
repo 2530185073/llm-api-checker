@@ -1,18 +1,15 @@
 "use client";
 
 import {
-  Brain,
   ChevronDown,
   Eye,
   EyeOff,
-  Fingerprint,
   FlaskConical,
   Layers,
   ListRestart,
   Loader2,
   Play,
   Plus,
-  ScanText,
   Settings2,
   ShieldCheck,
   Square,
@@ -25,51 +22,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import type { JudgeMode, Protocol, ProtocolChoice } from "@/lib/checker/types";
+import type { Protocol, ProtocolChoice } from "@/lib/checker/types";
 import { impliedProtocol, PROTOCOL_PATH } from "@/lib/checker/url";
 import { detectVendor } from "@/lib/composition/facts";
 import type { Mode, Vendor } from "@/lib/composition/types";
 import { cn } from "@/lib/utils";
 import { CaseChecklist, type CaseCatalog, VENDORS } from "./case-checklist";
 
-export const VISUAL_OPTIONS = [
-  { key: "pelican", name: "鹈鹕骑自行车" },
-  { key: "polarbear", name: "北极熊骑自行车" },
-  { key: "ultraman", name: "奥特曼骑摩托车" },
-  { key: "octopus", name: "章鱼打架子鼓" },
-  { key: "giraffe", name: "长颈鹿踩滑板" },
-  { key: "mooncat", name: "宇航猫月球钓鱼" },
-  { key: "clock", name: "模拟时钟" },
-  { key: "solar", name: "太阳系轨道" },
-  { key: "balls", name: "弹跳小球物理" },
-  { key: "gears", name: "齿轮传动" },
-  { key: "city", name: "城市夜景视差" },
-  { key: "strokes", name: "汉字笔顺" },
-  { key: "lighthouse", name: "灯塔夜巡" },
-  { key: "newton", name: "牛顿摆" },
-  { key: "hummingbird", name: "蜂鸟采蜜" },
-  { key: "windmill", name: "风车农场日落" },
-  { key: "rocket", name: "火箭发射" },
-  { key: "aquarium", name: "海底水族箱" },
-  { key: "ecg", name: "心电监护仪" },
-  { key: "traffic", name: "十字路口红绿灯" },
-  { key: "origami", name: "折纸鹤" },
-  { key: "dna", name: "DNA 双螺旋" },
-];
-
 export interface FormState {
   baseUrl: string;
   apiKey: string;
   models: string[];
   protocol: ProtocolChoice;
-  effort: string;
-  judgeMode: JudgeMode;
-  fingerprint: boolean;
-  tokenizer: boolean;
-  degradation: boolean;
-  visualPresets: string[];
-  visualTimeoutMin: number;
-  repeat: number;
   concurrency: number;
   composition: boolean;
   vendor: Vendor | "auto";
@@ -88,14 +52,6 @@ export const INITIAL_FORM: FormState = {
   apiKey: "",
   models: [],
   protocol: "auto",
-  effort: "",
-  judgeMode: "answer",
-  fingerprint: true,
-  tokenizer: true,
-  degradation: true,
-  visualPresets: ["pelican"],
-  visualTimeoutMin: 10,
-  repeat: 1,
   concurrency: 4,
   composition: true,
   vendor: "auto",
@@ -135,16 +91,6 @@ const PROTOCOL_NAME: Record<Protocol, string> = {
   gemini: "Gemini generateContent",
 };
 
-const EFFORT_ITEMS = [
-  { value: "default", label: "不指定（渠道默认）" },
-  ...["none", "minimal", "low", "medium", "high", "xhigh"].map((v) => ({ value: v, label: v })),
-];
-const JUDGE_ITEMS = [
-  { value: "answer", label: "只看答案（默认）" },
-  { value: "latency", label: "只看耗时" },
-  { value: "both", label: "答案和耗时都要通过" },
-];
-const TIMEOUT_ITEMS = ["10", "20", "30"].map((v) => ({ value: v, label: `${v} 分钟` }));
 const VENDOR_ITEMS = [{ value: "auto", label: "按模型名自动判断" }, ...VENDORS.map((v) => ({ value: v, label: v }))];
 const MODE_ITEMS = [
   { value: "equivalent", label: "官方等价（允许自部署）" },
@@ -195,7 +141,7 @@ function ModuleChip({
   onToggle,
   disabled,
 }: {
-  icon: typeof Fingerprint;
+  icon: typeof Layers;
   label: string;
   checked: boolean;
   onToggle: () => void;
@@ -285,13 +231,10 @@ export function ConfigForm({
   const conflict = !!implied && form.protocol !== "auto" && implied !== form.protocol;
   const vendors = [...new Set(form.models.map((m) => (form.vendor === "auto" ? detectVendor(m) : form.vendor)).filter((v): v is Vendor => !!v))];
   const modeRelevant = vendors.some((v) => ["glm", "kimi", "deepseek"].includes(v));
-  const canStart = !!form.baseUrl.trim() && !!form.apiKey.trim() && form.models.length > 0 && !conflict && (form.fingerprint || form.degradation || form.composition);
+  const canStart = !!form.baseUrl.trim() && !!form.apiKey.trim() && form.models.length > 0 && !conflict && form.composition;
 
   const activeProtoItem = PROTOCOL_ITEMS.find((p) => p.value === form.protocol) ?? PROTOCOL_ITEMS[0];
   const advancedSummary = [
-    form.repeat > 1 ? `重复 ×${form.repeat}` : null,
-    form.effort ? `推理 ${form.effort}` : null,
-    form.visualPresets.length !== 1 || form.visualPresets[0] !== "pelican" ? `${form.visualPresets.length} 动画题` : null,
     form.mode === "official" ? "要求官方链路" : null,
     form.refBaseUrl.trim() ? "含官方对照" : null,
     form.secondModel.trim() ? "双模型对照" : null,
@@ -466,15 +409,6 @@ export function ConfigForm({
       {/* Row 3: Modules + Actions (always visible above the fold) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         <div className="flex flex-wrap items-center gap-2">
-          <ModuleChip icon={Fingerprint} label="模型指纹" checked={form.fingerprint} onToggle={() => set("fingerprint", !form.fingerprint)} disabled={running} />
-          <ModuleChip
-            icon={ScanText}
-            label="分词器"
-            checked={form.fingerprint && form.tokenizer}
-            onToggle={() => set("tokenizer", !form.tokenizer)}
-            disabled={running || !form.fingerprint}
-          />
-          <ModuleChip icon={Brain} label="降智检测" checked={form.degradation} onToggle={() => set("degradation", !form.degradation)} disabled={running} />
           <ModuleChip icon={Layers} label="渠道成分" checked={form.composition} onToggle={() => set("composition", !form.composition)} disabled={running} />
 
           {form.composition && (
@@ -572,7 +506,7 @@ export function ConfigForm({
                     允许厂商原生协议（跨协议）
                   </Label>
                   <p className="text-[13px] text-muted-foreground">
-                    {form.allowNative ? "成分检测可调用原生端点；指纹与降智仍锁定所选协议" : `仅发 ${PROTOCOL_PATH[form.protocol]}，不适用用例标注跳过`}
+                    {form.allowNative ? "成分检测可调用厂商原生端点" : `仅发 ${PROTOCOL_PATH[form.protocol]}，不适用用例标注跳过`}
                   </p>
                 </div>
                 <Switch id="native" checked={form.allowNative} onCheckedChange={(v) => set("allowNative", v)} disabled={running || !form.composition} />
@@ -611,45 +545,8 @@ export function ConfigForm({
           </div>
 
           <div className="space-y-3.5">
-            <div className="text-sm font-semibold text-foreground">降智与运行设置</div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Pick label="每题重复次数" items={NUM_ITEMS(10)} value={String(form.repeat)} onChange={(v) => set("repeat", Number(v))} disabled={running || !form.degradation} />
-              <Pick label="全局并发上限" items={NUM_ITEMS(16)} value={String(form.concurrency)} onChange={(v) => set("concurrency", Number(v))} disabled={running} />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Pick label="推理强度" items={EFFORT_ITEMS} value={form.effort || "default"} onChange={(v) => set("effort", v === "default" ? "" : v)} disabled={running} />
-              <Pick label="降智判定方式" items={JUDGE_ITEMS} value={form.judgeMode} onChange={(v) => set("judgeMode", v as JudgeMode)} disabled={running} />
-              <Pick
-                label="动画超时上限"
-                items={TIMEOUT_ITEMS}
-                value={String(form.visualTimeoutMin)}
-                onChange={(v) => set("visualTimeoutMin", Number(v))}
-                disabled={running || !form.degradation || !form.visualPresets.length}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-sm">HTML / SVG 动画题（已选 {form.visualPresets.length} 道）</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {VISUAL_OPTIONS.map((o) => {
-                  const active = form.visualPresets.includes(o.key);
-                  return (
-                    <button
-                      key={o.key}
-                      type="button"
-                      aria-pressed={active}
-                      disabled={running || !form.degradation}
-                      onClick={() => set("visualPresets", active ? form.visualPresets.filter((k) => k !== o.key) : [...form.visualPresets, o.key])}
-                      className={cn(
-                        "rounded-full border px-2.5 py-1 text-[13px] transition-colors disabled:opacity-50",
-                        active ? "border-primary bg-primary/10 font-medium text-primary" : "bg-background text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {o.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <div className="text-sm font-semibold text-foreground">运行设置</div>
+            <Pick label="全局并发上限" items={NUM_ITEMS(16)} value={String(form.concurrency)} onChange={(v) => set("concurrency", Number(v))} disabled={running} />
           </div>
         </div>
       )}

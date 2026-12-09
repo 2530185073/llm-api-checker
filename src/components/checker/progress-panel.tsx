@@ -15,10 +15,7 @@ export interface StepState {
 
 const GROUPS: Record<string, string> = {
   detect: "协议识别",
-  fingerprint: "模型指纹",
-  tokenizer: "分词器探测",
   composition: "渠道成分",
-  degradation: "降智检测",
 };
 
 function StepList({ steps }: { steps: StepState[] }) {
@@ -74,7 +71,7 @@ export function ProgressPanel({ steps, expected, elapsed, stage, models, doneMod
           </span>
         </div>
         <Progress value={value} />
-        <p className="text-[13px] text-muted-foreground">长上下文、重复次数与多模型会显著延长检测时间，请保持页面打开。</p>
+        <p className="text-[13px] text-muted-foreground">长上下文与多模型会显著延长检测时间，请保持页面打开。</p>
       </div>
       {multi ? (
         <div className="space-y-4">

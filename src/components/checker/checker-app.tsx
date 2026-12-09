@@ -1,12 +1,11 @@
 "use client";
 
-import { Brain, ChevronDown, Fingerprint, FlaskConical, Layers, Play, Plug, ShieldAlert, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, FlaskConical, Layers, Play, Plug, ShieldAlert, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import type { DetectorMeta } from "@/lib/checker/fingerprint";
 import type { MultiReport, ProgressEvent } from "@/lib/checker/types";
 import { detectVendor } from "@/lib/composition/facts";
 import type { Vendor } from "@/lib/composition/types";
@@ -17,11 +16,10 @@ import { ConfigForm, DEMO_MODELS, INITIAL_FORM, type FormState } from "./config-
 import { ProgressPanel, type StepState } from "./progress-panel";
 import { ReportView } from "./report-view";
 
-export function CheckerApp({ initialCatalog = null, initialMeta }: { initialCatalog?: CaseCatalog | null; initialMeta?: DetectorMeta }) {
+export function CheckerApp({ initialCatalog = null }: { initialCatalog?: CaseCatalog | null }) {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [available, setAvailable] = useState<string[]>([]);
   const [catalog, setCatalog] = useState<CaseCatalog | null>(initialCatalog);
-  const [meta, setMeta] = useState<DetectorMeta>(initialMeta ?? { modelCount: 75, builtAt: null });
   const [configOpen, setConfigOpen] = useState(true);
   const [running, setRunning] = useState(false);
   const [steps, setSteps] = useState<StepState[]>([]);
@@ -38,9 +36,8 @@ export function CheckerApp({ initialCatalog = null, initialMeta }: { initialCata
   useEffect(() => {
     fetch("/api/cases")
       .then((r) => r.json())
-      .then((d: CaseCatalog & { detector?: DetectorMeta }) => {
+      .then((d: CaseCatalog) => {
         if (!initialCatalog) setCatalog(d);
-        if (d.detector) setMeta(d.detector);
       })
       .catch(() => {
         if (!initialCatalog) toast.error("用例清单加载失败");
@@ -56,7 +53,7 @@ export function CheckerApp({ initialCatalog = null, initialMeta }: { initialCata
   const perModel = (m: string) => {
     const v = form.vendor === "auto" ? detectVendor(m) : form.vendor;
     const comp = form.composition && v && catalog ? (form.selected[v as Vendor] ?? catalog.defaults[v as Vendor] ?? []).length : 0;
-    return (form.fingerprint ? 4 + (form.tokenizer ? 1 : 0) : 0) + (form.degradation ? 8 + form.visualPresets.length : 0) + comp;
+    return comp;
   };
   const expected = form.models.reduce((s, m) => s + perModel(m), 0);
 
@@ -118,14 +115,6 @@ export function CheckerApp({ initialCatalog = null, initialMeta }: { initialCata
           apiKey: f.apiKey,
           models: f.models,
           protocol: f.protocol,
-          effort: f.effort,
-          judgeMode: f.judgeMode,
-          fingerprint: f.fingerprint,
-          tokenizer: f.tokenizer,
-          degradation: f.degradation,
-          visualPresets: f.visualPresets,
-          visualTimeoutMin: f.visualTimeoutMin,
-          repeat: f.repeat,
           concurrency: f.concurrency,
           composition: {
             enabled: f.composition,
@@ -189,13 +178,7 @@ export function CheckerApp({ initialCatalog = null, initialMeta }: { initialCata
             <span className="text-muted-foreground/50">·</span>
             <span className="font-normal text-muted-foreground">Claude / OpenAI / Gemini / GLM / Kimi / DeepSeek</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">验证 API 背后的真实模型、渠道成分与是否降智</h1>
-        </div>
-        <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-          <span className="rounded-full border bg-card px-3 py-1">
-            指纹库 <b className="font-semibold text-foreground">{meta.modelCount}</b> 模型
-            {meta.builtAt ? ` · ${meta.builtAt.slice(0, 10)}` : ""}
-          </span>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">核验 LLM API 渠道成分与计费真实性</h1>
         </div>
       </header>
 
@@ -311,23 +294,21 @@ export function CheckerApp({ initialCatalog = null, initialMeta }: { initialCata
           </Alert>
         )}
 
-        {!running && !report && !error && <EmptyOverview meta={meta} totalCases={totalCases} onDemo={applyDemo} />}
+        {!running && !report && !error && <EmptyOverview totalCases={totalCases} onDemo={applyDemo} />}
       </main>
     </div>
   );
 }
 
-function EmptyOverview({ meta, totalCases, onDemo }: { meta: DetectorMeta; totalCases: number; onDemo: () => void }) {
+function EmptyOverview({ totalCases, onDemo }: { totalCases: number; onDemo: () => void }) {
   const highlights = [
-    { icon: Fingerprint, stat: `${meta.modelCount} 个参考模型`, title: "数字指纹 + 分词器", desc: "识别中转站背后真实模型，揪出套壳掉包" },
     { icon: Layers, stat: `6 家 · ${totalCases} 用例`, title: "渠道成分核验", desc: "协议保真、usage 计费算术、参数与注入检测" },
-    { icon: Brain, stat: "8 问答 + 22 动画", title: "降智与耗时评估", desc: "客观推理题 + 沙箱动画渲染，支持重复测 P95" },
     { icon: Plug, stat: "4 大原生协议", title: "Chat / Responses / Messages / Gemini", desc: "自动探测或强制锁定，绝不偷偷回退协议" },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2">
         {highlights.map(({ icon: Icon, stat, title, desc }) => (
           <div key={title} className="rounded-xl border bg-card p-4">
             <div className="flex items-center justify-between gap-2">
