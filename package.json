@@ -10,7 +10,7 @@
     "prefetch": "node scripts/prefetch-data.mjs",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "workers:build": "opennextjs-cloudflare build && node scripts/workers-fingerprint.mjs",
+    "workers:build": "CHECKER_WORKERS_BUILD=1 opennextjs-cloudflare build && node scripts/workers-fingerprint.mjs",
     "workers:preview": "npm run workers:build && wrangler dev",
     "workers:deploy": "npm run workers:build && wrangler deploy"
   },
