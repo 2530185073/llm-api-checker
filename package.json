@@ -6,7 +6,8 @@
     "dev": "PORT=${PORT:-43117} next dev -H 0.0.0.0",
     "build": "next build",
     "start": "PORT=${PORT:-43117} next start -H 0.0.0.0",
-    "serve": "npm run build && npm start",
+    "serve": "npm run build && npm run prefetch && npm start",
+    "prefetch": "node scripts/prefetch-data.mjs",
     "lint": "eslint",
     "typecheck": "tsc --noEmit"
   },
@@ -14,6 +15,7 @@
     "@base-ui/react": "^1.9.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "lmfpd-sdk": "0.2.2",
     "lucide-react": "^1.71.0",
     "next": "16.4.6",
     "next-themes": "^0.4.6",
