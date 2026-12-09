@@ -1,3 +1,4 @@
+import { isWorkersRuntime } from "./runtime";
 import { resolveTarget } from "./target";
 import type { CheckOptions, JudgeMode, ProtocolChoice } from "./types";
 import { impliedProtocol, normalizeBaseUrl, PROTOCOL_PATH } from "./url";
@@ -72,7 +73,7 @@ export async function parseCheck(body: Record<string, unknown>, requestHost: str
     model,
     models,
     repeat: Math.max(1, Math.min(10, Math.round(Number(body.repeat) || 1))),
-    concurrency: Math.max(1, Math.min(16, Math.round(Number(body.concurrency) || 4))),
+    concurrency: Math.max(1, Math.min(isWorkersRuntime() ? 6 : 16, Math.round(Number(body.concurrency) || 4))),
     composition,
     protocol,
     protocolSource,

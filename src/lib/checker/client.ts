@@ -1,3 +1,4 @@
+import { upstreamFetch } from "@/lib/checker/upstream-fetch";
 import { geminiFacts } from "../composition/facts";
 import type { CallResult, Endpoint, Protocol, Usage } from "./types";
 import { endpointUrl, geminiBaseUrl, modelsUrl, redact } from "./url";
@@ -353,7 +354,7 @@ export async function callModel(endpoint: Endpoint, fetchBase: string, options: 
   const headers: Record<string, string> = {};
   try {
     const stream = options.stream !== false;
-    const response = await fetch(endpointUrl(fetchBase, endpoint.protocol, endpoint.model, stream), {
+    const response = await upstreamFetch(endpointUrl(fetchBase, endpoint.protocol, endpoint.model, stream), {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeaders(endpoint.protocol, endpoint.apiKey) },
       body: JSON.stringify(buildBody(endpoint, options)),
@@ -436,7 +437,7 @@ export async function callModel(endpoint: Endpoint, fetchBase: string, options: 
 
 export async function listModels(fetchBase: string, apiKey: string): Promise<string[]> {
   const headers = authHeaders("any", apiKey);
-  let response = await fetch(modelsUrl(fetchBase), {
+  let response = await upstreamFetch(modelsUrl(fetchBase), {
     headers,
     signal: AbortSignal.timeout(20_000),
     redirect: "manual",
@@ -444,7 +445,7 @@ export async function listModels(fetchBase: string, apiKey: string): Promise<str
   let body = await response.text();
   const betaBase = geminiBaseUrl(fetchBase);
   if (!response.ok && betaBase !== fetchBase && (response.status === 404 || response.status === 400)) {
-    const fallback = await fetch(modelsUrl(betaBase), {
+    const fallback = await upstreamFetch(modelsUrl(betaBase), {
       headers: authHeaders("gemini", apiKey),
       signal: AbortSignal.timeout(20_000),
       redirect: "manual",

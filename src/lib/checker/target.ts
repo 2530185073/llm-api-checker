@@ -1,5 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { isWorkersRuntime } from "./runtime";
+import { WORKERS_DEMO_ORIGIN } from "./upstream-fetch";
 
 function isPrivateAddress(address: string): boolean {
   if (isIP(address) === 6) {
@@ -35,6 +37,7 @@ export function privateTargetsAllowed(): boolean {
 export async function resolveTarget(baseUrl: string, requestHost: string | null): Promise<string> {
   const url = new URL(baseUrl);
   if (requestHost && url.host === requestHost && url.pathname.startsWith("/api/mock/")) {
+    if (isWorkersRuntime()) return WORKERS_DEMO_ORIGIN + url.pathname;
     const port = process.env.PORT || "3000";
     return `http://127.0.0.1:${port}${url.pathname}`;
   }

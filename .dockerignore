@@ -6,3 +6,6 @@ terminals
 .env*
 Dockerfile
 docker-compose.yml
+.open-next
+.wrangler
+.dev.vars*

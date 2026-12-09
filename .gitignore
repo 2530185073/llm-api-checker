@@ -43,3 +43,7 @@ next-env.d.ts
 # opendeploy local state
 .opendeploy/
 .playwright-mcp/
+
+.open-next/
+.wrangler/
+.dev.vars*
