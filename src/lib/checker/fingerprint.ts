@@ -1,3 +1,5 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { isWorkersRuntime } from "./runtime";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { generateChallenges, loadDetector, parseNumbers, type Detector } from "lmfpd-sdk";
@@ -59,14 +61,37 @@ function wrapSdk(sdk: Detector): LoadedDetector {
   };
 }
 
+function decodeCachedDetector(bytes: Buffer): LoadedDetector {
+  const headerLen = bytes.readUInt32LE(0);
+  const bank = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + headerLen))) as Bank;
+  const artifact = decodeDetector(bytes.subarray(4 + headerLen));
+  if (!Array.isArray(bank?.models) || !supportsSharedDetector(bank, artifact)) {
+    throw new Error("指纹参考库与检测器不匹配");
+  }
+  return wrapShared(bank, artifact);
+}
+
+function fetchWorkersAsset(name: string): Promise<Response> {
+  const { env } = getCloudflareContext();
+  const { ASSETS } = env as typeof env & { ASSETS: { fetch(input: Request): Promise<Response> } };
+  return ASSETS.fetch(new Request(`https://assets.invalid/checker-data/${name}`));
+}
+
+let workersDetector: LoadedDetector | null = null;
+
+async function getWorkersDetector(): Promise<LoadedDetector> {
+  if (workersDetector) return workersDetector;
+  const response = await fetchWorkersAsset("fingerprint.bin");
+  if (!response.ok) throw new Error(`无法读取指纹参考库（HTTP ${response.status}）`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  workersDetector ??= decodeCachedDetector(bytes);
+  return workersDetector;
+}
+
 async function readSharedFromCache(cachePath: string): Promise<{ loaded: LoadedDetector; mtimeMs: number } | null> {
   try {
     const [bytes, info] = await Promise.all([readFile(/*turbopackIgnore: true*/ cachePath), stat(/*turbopackIgnore: true*/ cachePath)]);
-    const headerLen = bytes.readUInt32LE(0);
-    const bank = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + headerLen))) as Bank;
-    const artifact = decodeDetector(bytes.subarray(4 + headerLen));
-    if (!Array.isArray(bank?.models) || !supportsSharedDetector(bank, artifact)) return null;
-    return { loaded: wrapShared(bank, artifact), mtimeMs: info.mtimeMs };
+    return { loaded: decodeCachedDetector(bytes), mtimeMs: info.mtimeMs };
   } catch {
     return null;
   }
@@ -112,6 +137,7 @@ async function loadFreshDetector(): Promise<LoadedDetector> {
 }
 
 export async function getDetector(): Promise<LoadedDetector> {
+  if (isWorkersRuntime()) return getWorkersDetector();
   const { cache, ttlSec, isLocalDir } = detectorConfig();
   if (cachedState) {
     const expired = Date.now() - cachedState.loadedAt >= ttlSec * 1000;
@@ -134,6 +160,11 @@ export async function getDetector(): Promise<LoadedDetector> {
 
 /** Fast non-blocking metadata lookup for UI display (reads cached header without downloading). */
 export async function getDetectorMeta(): Promise<DetectorMeta> {
+  if (isWorkersRuntime()) {
+    const response = await fetchWorkersAsset("fingerprint.json");
+    if (!response.ok) throw new Error(`无法读取指纹参考库版本（HTTP ${response.status}）`);
+    return response.json() as Promise<DetectorMeta>;
+  }
   if (cachedState) {
     return { modelCount: cachedState.loaded.modelCount, builtAt: cachedState.loaded.builtAt };
   }
@@ -362,8 +393,9 @@ export function scoringText(text: string, expected: number): string {
 export async function analyzeSamples(
   challenges: { expected_count: number }[],
   calls: (CallResult | null)[],
+  loadingDetector?: Promise<LoadedDetector>,
 ): Promise<{ analysis: Analysis | null; error: string | null }> {
-  const detector = await getDetector();
+  const detector = await (loadingDetector ?? getDetector());
   const outputs = challenges.flatMap((challenge, i) => {
     const call = calls[i];
     if (!call || !call.text) return [];

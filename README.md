@@ -195,3 +195,11 @@ src/data/billing-baseline/          官方计费基准（claude-opus-5.5.json）
 scripts/billing-baseline/           计费基准采集与汇总脚本（Python，维护者使用）
 mock/fingerprint-fixtures.json      演示用指纹样本
 ```
+
+## Cloudflare Workers
+
+用 Node.js ≥ 22 安装依赖后，运行 `npm run workers:preview`，在 Wrangler 打印的本地地址打开页面。可用「演示端点」验证数字指纹、降智问答及动画、渠道成分和实时进度。
+
+登录 Wrangler 后，运行 `npm run workers:deploy` 发布到 Cloudflare。构建时下载最新指纹库并作为 Worker 的静态资源一起上传。要更新线上指纹库，重新构建并部署即可。Workers 版本无需磁盘缓存或 R2，Docker 版本仍支持原有缓存配置。
+
+Workers 模式的单次检测最多同时请求 6 个上游连接。免费版每次调用最多有 50 个外部子请求。使用真实上游运行完整成分清单或多模型检测时，建议使用 Workers Paid。见 [Cloudflare Workers 限额](https://developers.cloudflare.com/workers/platform/limits/)。

@@ -92,6 +92,7 @@ export async function runCheck(
   emit: (event: ProgressEvent) => void,
   signal?: AbortSignal,
   pool: Limiter = limiter(CONCURRENCY),
+  loadingDetector?: ReturnType<typeof getDetector>,
 ): Promise<CheckReport> {
   const started = Date.now();
   const startedAt = new Date().toISOString();
@@ -102,8 +103,6 @@ export async function runCheck(
     return call;
   };
 
-  if (options.fingerprint) getDetector().catch(() => {});
-
   let protocol: Protocol;
   let attempted: Protocol[];
   if (!options.fingerprint && !options.degradation) {
@@ -111,7 +110,7 @@ export async function runCheck(
     attempted = [];
   } else if (options.protocol === "auto") {
     emit({ type: "stage", stage: "detect", message: "正在自动识别接口协议" });
-    ({ protocol, attempted } = await detectProtocol(base, fetchBase, emit, signal));
+    ({ protocol, attempted } = await pool(() => detectProtocol(base, fetchBase, emit, signal)));
   } else {
     protocol = options.protocol;
     attempted = [protocol];
@@ -173,7 +172,7 @@ export async function runCheck(
     const [sampleCalls, selfReport, tokenizer] = await Promise.all([Promise.all(sampleTasks), selfTask, tokenizerTask]);
     let analysisResult: Awaited<ReturnType<typeof analyzeSamples>>;
     try {
-      analysisResult = await analyzeSamples(challenges, sampleCalls);
+      analysisResult = await analyzeSamples(challenges, sampleCalls, loadingDetector);
     } catch (error) {
       analysisResult = { analysis: null, error: `参考数据加载失败：${(error as Error).message}` };
     }
@@ -335,13 +334,16 @@ export async function runMulti(
   const startedAt = new Date().toISOString();
   const models = options.models.length ? options.models : [options.model];
   const pool = limiter(Math.max(1, Math.min(32, options.concurrency)));
+  // Share the asset read only within this request; Workers I/O belongs to its request.
+  const loadingDetector = options.fingerprint ? getDetector() : undefined;
+  loadingDetector?.catch(() => {});
   const reports: CheckReport[] = [];
   const errors: { model: string; message: string }[] = [];
   await Promise.all(
     models.map(async (model) => {
       const tagged = (e: ProgressEvent) => emit(e.type === "stage" || e.type === "step" ? { ...e, model } : e);
       try {
-        const report = await runCheck({ ...options, model }, fetchBase, displayHost, tagged, signal, pool);
+        const report = await runCheck({ ...options, model }, fetchBase, displayHost, tagged, signal, pool, loadingDetector);
         reports.push(report);
         emit({ type: "model", model });
       } catch (error) {

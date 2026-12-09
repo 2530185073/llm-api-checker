@@ -1,3 +1,4 @@
+import { upstreamFetch } from "@/lib/checker/upstream-fetch";
 import { redact } from "../checker/url";
 import type { Protocol } from "../checker/types";
 import type { Mode, RefEndpoint, Vendor } from "./types";
@@ -149,7 +150,7 @@ export class Ctx {
     const key = opts.ref ? this.ref?.apiKey ?? "" : this.apiKey;
     try {
       const method = opts.method ?? (opts.body !== undefined || opts.rawBody !== undefined ? "POST" : "GET");
-      const response = await fetch(this.url(opts), {
+      const response = await upstreamFetch(this.url(opts), {
         method,
         headers: {
           ...(method === "POST" ? { "Content-Type": "application/json" } : {}),

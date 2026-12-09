@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "llm-api-checker",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-08-04",
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "CHECKER_RUNTIME": "workers",
+    "ALLOW_PRIVATE_TARGETS": "0",
+    "MAX_CONCURRENT_CHECKS": "4"
+  }
+}
