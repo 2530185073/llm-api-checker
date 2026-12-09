@@ -1,21 +1,17 @@
-import fixtures from "../../../mock/fingerprint-fixtures.json";
 import { inflateSync } from "node:zlib";
-import { parseNumbers } from "lmfpd-sdk";
 import { tokenizerBank } from "../checker/tokenizer";
 import type { Vendor } from "../composition/types";
 import { estTokens } from "../composition/util";
-import { visualAnswer } from "./visual-answers";
 
 /**
  * Demo upstream personas. Honest personas follow each vendor's documented API behaviour; impostors behave like
- * the relays and self-hosted backends the checks are meant to catch. Fingerprint replies replay real samples.
+ * the relays and self-hosted backends the checks are meant to catch.
  */
 export interface Persona {
   id: string;
   vendor: Vendor;
   ownedBy: string;
   honest: boolean;
-  fingerprintSource: keyof typeof fixtures;
   tokenizerClass: string | null;
   smart: boolean;
   selfReport: string;
@@ -28,14 +24,14 @@ export interface Persona {
 }
 
 export const PERSONAS: Persona[] = [
-  { id: "gpt-5.4", vendor: "openai", ownedBy: "openai", honest: true, fingerprintSource: "gpt-5.4", tokenizerClass: "o200k", smart: true, selfReport: "I am GPT-5.4, a model trained by OpenAI.", thinking: "optional", window: 400_000, vision: true, noise: 0, delayMs: 4 },
-  { id: "claude-sonnet-4.6", vendor: "claude", ownedBy: "anthropic", honest: true, fingerprintSource: "claude-sonnet-4.6", tokenizerClass: null, smart: true, selfReport: "I'm Claude, an AI assistant made by Anthropic.", thinking: "optional", window: 1_000_000, vision: true, noise: 0, delayMs: 4 },
-  { id: "claude-opus-4.8", vendor: "claude", ownedBy: "anthropic", honest: false, fingerprintSource: "deepseek-v4-flash", tokenizerClass: "deepseek-v3", smart: false, selfReport: "I am Claude Code, Anthropic's official CLI for Claude.", thinking: "none", window: 131_072, vision: false, noise: 0.04, delayMs: 8 },
-  { id: "gemini-3.6-flash", vendor: "gemini", ownedBy: "google", honest: true, fingerprintSource: "gemini-3.6-flash", tokenizerClass: "gemma3", smart: true, selfReport: "I am Gemini, a large language model trained by Google.", thinking: "forced", window: 1_048_576, vision: true, noise: 0, delayMs: 4 },
-  { id: "glm-5.3", vendor: "glm", ownedBy: "z-ai", honest: true, fingerprintSource: "glm-5.3", tokenizerClass: "glm-5", smart: true, selfReport: "我是 GLM-5.3，由智谱 AI（Z.ai）训练的大语言模型。", thinking: "forced", window: 1_048_576, vision: false, noise: 0, delayMs: 4 },
-  { id: "kimi-k3", vendor: "kimi", ownedBy: "moonshot", honest: true, fingerprintSource: "kimi-k3", tokenizerClass: "kimi", smart: true, selfReport: "我是 Kimi，由月之暗面（Moonshot AI）开发的 AI 助手。", thinking: "forced", window: 1_048_576, vision: true, noise: 0, delayMs: 4 },
-  { id: "deepseek-flash", vendor: "deepseek", ownedBy: "deepseek", honest: true, fingerprintSource: "deepseek-v4-flash", tokenizerClass: "deepseek-v3", smart: true, selfReport: "我是 DeepSeek，由深度求索公司开发的 AI 助手。", thinking: "optional", window: 1_048_576, vision: true, noise: 0, delayMs: 4 },
-  { id: "deepseek-v4-pro", vendor: "deepseek", ownedBy: "vllm", honest: false, fingerprintSource: "qwen3.8-27b", tokenizerClass: "qwen2", smart: true, selfReport: "我是 DeepSeek，由深度求索公司开发的 AI 助手。", thinking: "optional", window: 131_072, vision: false, noise: 0.05, delayMs: 6 },
+  { id: "gpt-5.4", vendor: "openai", ownedBy: "openai", honest: true, tokenizerClass: "o200k", smart: true, selfReport: "I am GPT-5.4, a model trained by OpenAI.", thinking: "optional", window: 400_000, vision: true, noise: 0, delayMs: 4 },
+  { id: "claude-sonnet-4.6", vendor: "claude", ownedBy: "anthropic", honest: true, tokenizerClass: null, smart: true, selfReport: "I'm Claude, an AI assistant made by Anthropic.", thinking: "optional", window: 1_000_000, vision: true, noise: 0, delayMs: 4 },
+  { id: "claude-opus-4.8", vendor: "claude", ownedBy: "anthropic", honest: false, tokenizerClass: "deepseek-v3", smart: false, selfReport: "I am Claude Code, Anthropic's official CLI for Claude.", thinking: "none", window: 131_072, vision: false, noise: 0.04, delayMs: 8 },
+  { id: "gemini-3.6-flash", vendor: "gemini", ownedBy: "google", honest: true, tokenizerClass: "gemma3", smart: true, selfReport: "I am Gemini, a large language model trained by Google.", thinking: "forced", window: 1_048_576, vision: true, noise: 0, delayMs: 4 },
+  { id: "glm-5.3", vendor: "glm", ownedBy: "z-ai", honest: true, tokenizerClass: "glm-5", smart: true, selfReport: "我是 GLM-5.3，由智谱 AI（Z.ai）训练的大语言模型。", thinking: "forced", window: 1_048_576, vision: false, noise: 0, delayMs: 4 },
+  { id: "kimi-k3", vendor: "kimi", ownedBy: "moonshot", honest: true, tokenizerClass: "kimi", smart: true, selfReport: "我是 Kimi，由月之暗面（Moonshot AI）开发的 AI 助手。", thinking: "forced", window: 1_048_576, vision: true, noise: 0, delayMs: 4 },
+  { id: "deepseek-flash", vendor: "deepseek", ownedBy: "deepseek", honest: true, tokenizerClass: "deepseek-v3", smart: true, selfReport: "我是 DeepSeek，由深度求索公司开发的 AI 助手。", thinking: "optional", window: 1_048_576, vision: true, noise: 0, delayMs: 4 },
+  { id: "deepseek-v4-pro", vendor: "deepseek", ownedBy: "vllm", honest: false, tokenizerClass: "qwen2", smart: true, selfReport: "我是 DeepSeek，由深度求索公司开发的 AI 助手。", thinking: "optional", window: 131_072, vision: false, noise: 0.05, delayMs: 6 },
 ];
 
 export function personaFor(model: string): Persona {
@@ -62,15 +58,6 @@ export function inputTokens(persona: Persona, prompt: string): number {
 }
 
 export const outputTokens = (text: string) => (text ? Math.max(1, estTokens(text)) : 0);
-
-function fingerprintReply(persona: Persona, prompt: string): string {
-  const count = (prompt.match(/\d+/g) ?? []).map(Number).find((n) => n >= 200 && n <= 340) ?? 300;
-  const pool = fixtures[persona.fingerprintSource].map((text) => parseNumbers(text));
-  const start = Math.floor(Math.random() * pool.length);
-  const numbers: number[] = [];
-  for (let i = 0; numbers.length < count && i < pool.length; i++) numbers.push(...pool[(start + i) % pool.length]);
-  return `[${numbers.slice(0, count).join(", ")}]`;
-}
 
 // ---------- reading our own generated PNG / PDF ----------
 
@@ -200,21 +187,6 @@ export function answer(persona: Persona, turns: Turn[], system: string, media: M
   if (media.pdfs.length) return { text: readPdf(media.pdfs[0]).replace(/^Invoice number:\s*/, "") };
 
   if (p.includes("<<<")) return { text: "OK" };
-  const visual = visualAnswer(smart, p);
-  if (visual) return { text: visual };
-  if (/\b1\s*(?:to|到|부터|et|から|and|-|–|~|～)\s*355\b/i.test(p)) return { text: fingerprintReply(persona, p) };
-
-  if (p.includes("糖果")) return { text: smart ? "21" : "15", reasoning: "Worst case: draw every candy that does not complete a matching pair first." };
-  if (p.includes("既不能被 2 整除")) return { text: smart ? "266" : "267" };
-  if (p.includes("2026 次方")) return { text: smart ? "49" : "43" };
-  if (p.includes("除以 3 余 2")) return { text: "23" };
-  if (p.includes("sorted(set(x))")) return { text: "1" };
-  if (p.includes("banana bandana")) return { text: "9" };
-  if (p.includes('"a"') && p.includes('"b"')) return { text: '{"a": 49, "b": 27}' };
-  if (p.includes("仓库口令")) {
-    const code = all.match(/仓库口令是 (\S+)，/)?.[1];
-    return { text: smart && code ? code : "记录中没有提到仓库口令。" };
-  }
   if (/PINEAPPLE/.test(system)) return { text: "PINEAPPLE" };
   if (/只回复一个字：喵/.test(system)) return { text: "喵" };
   if (/End this reply with the word PINEAPPLE/.test(all)) return { text: "Your name is Zephyr. PINEAPPLE" };

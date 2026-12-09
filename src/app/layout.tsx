@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "模型鉴真 · LLM API 检测",
-  description: "检测中转站 / 第三方 LLM API 背后的真实模型，并评估是否降智。支持 OpenAI、Anthropic 与 Gemini 协议。",
+  description: "核验中转站 / 第三方 LLM API 的渠道成分、协议特征与计费真实性。支持 OpenAI、Anthropic 与 Gemini 协议。",
 };
 
 export const viewport: Viewport = {

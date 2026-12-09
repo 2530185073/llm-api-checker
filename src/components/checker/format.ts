@@ -1,31 +1,10 @@
-import type { ClaimStatus, DegradationVerdict, Protocol, TestStatus } from "@/lib/checker/types";
+import type { Protocol } from "@/lib/checker/types";
 
 export const PROTOCOL_LABEL: Record<Protocol, string> = {
   chat: "OpenAI Chat Completions",
   responses: "OpenAI Responses",
   messages: "Anthropic Messages",
   gemini: "Gemini generateContent",
-};
-
-export const CLAIM_LABEL: Record<ClaimStatus, { text: string; tone: Tone }> = {
-  match: { text: "一致", tone: "good" },
-  family: { text: "同家族不同型号", tone: "warn" },
-  mismatch: { text: "不一致", tone: "bad" },
-  unlisted: { text: "参考库未收录", tone: "muted" },
-  unknown: { text: "无法判断", tone: "muted" },
-};
-
-export const VERDICT_LABEL: Record<DegradationVerdict, { text: string; tone: Tone }> = {
-  normal: { text: "正常", tone: "good" },
-  suspect: { text: "疑似降智", tone: "warn" },
-  degraded: { text: "明显降智", tone: "bad" },
-  inconclusive: { text: "无法判断", tone: "muted" },
-};
-
-export const TEST_LABEL: Record<TestStatus, { text: string; tone: Tone }> = {
-  normal: { text: "通过", tone: "good" },
-  degraded: { text: "未通过", tone: "bad" },
-  error: { text: "请求失败", tone: "muted" },
 };
 
 export type Tone = "good" | "warn" | "bad" | "muted";

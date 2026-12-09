@@ -1,14 +1,11 @@
 import { resolveTarget } from "./target";
-import type { CheckOptions, JudgeMode, ProtocolChoice } from "./types";
+import type { CheckOptions, ProtocolChoice } from "./types";
 import { impliedProtocol, normalizeBaseUrl, PROTOCOL_PATH } from "./url";
-import { VISUAL_PRESETS } from "./visual";
 import type { Vendor } from "../composition/types";
 
 const VENDORS: Vendor[] = ["claude", "openai", "gemini", "glm", "kimi", "deepseek"];
 
 const PROTOCOLS: ProtocolChoice[] = ["auto", "chat", "responses", "messages", "gemini"];
-const JUDGE_MODES: JudgeMode[] = ["answer", "latency", "both"];
-const EFFORTS = ["", "none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 export interface ParsedTarget {
   baseUrl: string;
@@ -48,7 +45,7 @@ export async function parseCheck(body: Record<string, unknown>, requestHost: str
     }
   }
   const composition: CheckOptions["composition"] = {
-    enabled: comp.enabled === true,
+    enabled: comp.enabled !== false,
     vendor: VENDORS.includes(comp.vendor as Vendor) ? (comp.vendor as Vendor) : "auto",
     mode: comp.mode === "official" ? "official" : "equivalent",
     selected,
@@ -64,29 +61,16 @@ export async function parseCheck(body: Record<string, unknown>, requestHost: str
   }
   const protocol: ProtocolChoice = chosen === "auto" && implied ? implied : chosen;
   const protocolSource: CheckOptions["protocolSource"] = chosen !== "auto" ? "explicit" : implied ? "url" : "auto";
-  const judgeMode = JUDGE_MODES.includes(body.judgeMode as JudgeMode) ? (body.judgeMode as JudgeMode) : "answer";
-  const effort = EFFORTS.includes(String(body.effort ?? "")) ? String(body.effort ?? "") : "";
   const options: CheckOptions = {
     baseUrl: target.baseUrl,
     apiKey: target.apiKey,
     model,
     models,
-    repeat: Math.max(1, Math.min(10, Math.round(Number(body.repeat) || 1))),
     concurrency: Math.max(1, Math.min(16, Math.round(Number(body.concurrency) || 4))),
     composition,
     protocol,
     protocolSource,
-    effort,
-    judgeMode,
-    fingerprint: body.fingerprint !== false,
-    tokenizer: body.tokenizer !== false,
-    degradation: body.degradation !== false,
-    visualPresets: Array.isArray(body.visualPresets)
-      ? VISUAL_PRESETS.map((p) => p.key).filter((key) => (body.visualPresets as unknown[]).includes(key))
-      : ["pelican"],
-    visualTimeoutMin: [10, 20, 30].includes(Number(body.visualTimeoutMin)) ? Number(body.visualTimeoutMin) : 10,
   };
-  if (!options.fingerprint && !options.degradation && !composition.enabled) throw new Error("请至少选择一项检测");
-  if (!options.fingerprint) options.tokenizer = false;
+  if (!composition.enabled) throw new Error("请启用渠道成分检测");
   return { options, target };
 }
